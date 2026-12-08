@@ -1,0 +1,6 @@
+{
+  "name": "Escuela para Padres - JAIRRESTAURA",
+  "description": "Escuela virtual interactiva de formación familiar, psicología práctica, raíces genealógicas, heráldica y legado para futuras generaciones. Dirección académica: Pastor Psicólogo Jair Hernández.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
