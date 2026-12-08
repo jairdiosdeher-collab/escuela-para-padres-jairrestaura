@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
   Edit3,
@@ -84,6 +84,15 @@ export const FamilyTreeBuilder: React.FC<FamilyTreeBuilderProps> = ({
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
   const [isMinor, setIsMinor] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showForm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowForm(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showForm]);
 
   const groupedGenerations = useMemo(() => {
     const groups: Record<number, FamilyMember[]> = { 1: [], 2: [], 3: [], 4: [], 5: [] };
@@ -316,6 +325,7 @@ export const FamilyTreeBuilder: React.FC<FamilyTreeBuilderProps> = ({
                           <button
                             key={m.id}
                             type="button"
+                            aria-pressed={isSelected}
                             onClick={() => setSelectedMember(m)}
                             className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer min-w-[200px] max-w-[260px] ${
                               isSelected
@@ -444,21 +454,23 @@ export const FamilyTreeBuilder: React.FC<FamilyTreeBuilderProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="family-member-modal-title"
         >
           <form
             onSubmit={handleSubmit}
             className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-xl my-8"
           >
-            <h3 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100">
+            <h3 id="family-member-modal-title" className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100">
               {editingId ? 'Editar integrante familiar' : 'Registrar integrante en el árbol'}
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="fam-full-name" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Nombre completo *
                 </label>
                 <input
+                  id="fam-full-name"
                   type="text"
                   required
                   value={fullName}
@@ -469,10 +481,11 @@ export const FamilyTreeBuilder: React.FC<FamilyTreeBuilderProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="fam-relationship" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Parentesco *
                 </label>
                 <select
+                  id="fam-relationship"
                   value={relationship}
                   onChange={(e) => setRelationship(e.target.value as FamilyRelationship)}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
@@ -486,10 +499,11 @@ export const FamilyTreeBuilder: React.FC<FamilyTreeBuilderProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="fam-birth-date" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Fecha de nacimiento
                 </label>
                 <input
+                  id="fam-birth-date"
                   type="date"
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
@@ -498,10 +512,11 @@ export const FamilyTreeBuilder: React.FC<FamilyTreeBuilderProps> = ({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="fam-events" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Acontecimientos importantes
                 </label>
                 <input
+                  id="fam-events"
                   type="text"
                   value={importantEvents}
                   onChange={(e) => setImportantEvents(e.target.value)}
@@ -511,10 +526,11 @@ export const FamilyTreeBuilder: React.FC<FamilyTreeBuilderProps> = ({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="fam-notes" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Notas y enseñanzas que nos dejó
                 </label>
                 <textarea
+                  id="fam-notes"
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
@@ -523,11 +539,12 @@ export const FamilyTreeBuilder: React.FC<FamilyTreeBuilderProps> = ({
               </div>
 
               <div className="sm:col-span-2 space-y-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                <label htmlFor="fam-photo" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Fotografía opcional (se guarda comprimida localmente)
                 </label>
                 <div className="flex items-center gap-3">
                   <input
+                    id="fam-photo"
                     type="file"
                     accept="image/*"
                     onChange={(e) => {
@@ -546,7 +563,7 @@ export const FamilyTreeBuilder: React.FC<FamilyTreeBuilderProps> = ({
                     </button>
                   )}
                 </div>
-                {photoError && <p className="text-xs text-red-600">{photoError}</p>}
+                {photoError && <p role="alert" className="text-xs text-red-600">{photoError}</p>}
               </div>
 
               <div className="sm:col-span-2">

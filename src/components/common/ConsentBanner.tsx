@@ -14,12 +14,14 @@ export const ConsentBanner: React.FC<ConsentBannerProps> = ({
 }) => {
   if (accepted) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 px-4 py-3 text-xs text-emerald-900 dark:text-emerald-200">
-        <div className="flex items-center gap-2.5">
-          <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-3 text-xs text-emerald-950 dark:text-emerald-200">
+        <div className="flex items-start sm:items-center gap-2.5 leading-relaxed">
+          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0 text-emerald-700 dark:text-emerald-400" />
           <span>
-            Almacenamiento privado activo en este dispositivo. Consentimiento registrado
-            {consentDate ? ` el ${new Date(consentDate).toLocaleDateString('es-ES')}` : ''}.
+            Archivo familiar guardado localmente en este dispositivo
+            {consentDate ? ` (confirmado el ${new Date(consentDate).toLocaleDateString('es-ES')})` : ''}. Tus
+            fotografías, árbol, relatos y cartas no se suben a servidores; solo el Asistente en modo en línea o el botón
+            de WhatsApp realizan conexiones externas cuando tú los usas.
           </span>
         </div>
       </div>
@@ -35,19 +37,22 @@ export const ConsentBanner: React.FC<ConsentBannerProps> = ({
           </div>
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              Privacidad y protección especial de datos familiares y de menores
+              Privacidad real y protección especial de datos familiares y de menores
             </h3>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
-              En JAIRRESTAURA tu información familiar, fotografías, árbol genealógico y cartas de legado se almacenan
-              exclusivamente de forma privada en tu navegador. No compartimos datos con terceros ni publicamos información
-              de menores. Puedes exportar o borrar todos tus registros en cualquier momento.
+            <p className="mt-1 text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-3xl">
+              Tu árbol genealógico, fotografías, escudos, relatos, cartas de legado y progreso se almacenan únicamente
+              en este navegador y no se envían a servidores ni son visibles para otros visitantes. Las únicas funciones
+              que establecen comunicación externa cuando tú las utilizas voluntariamente son las consultas en línea del{' '}
+              <strong>Asistente Familiar</strong> (si no activas el modo local) y el enlace directo a{' '}
+              <strong>WhatsApp</strong> con el Pastor Psicólogo. Puedes explorar los módulos sin registrar datos
+              personales y exportar o borrar tu archivo en cualquier momento.
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onAccept}
-          className="rounded-lg bg-emerald-800 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="rounded-lg bg-emerald-800 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
         >
           Aceptar y habilitar registro privado
         </button>

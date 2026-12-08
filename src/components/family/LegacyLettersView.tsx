@@ -97,10 +97,11 @@ export const LegacyLettersView: React.FC<LegacyLettersViewProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="legacy-recipient" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Dirigida a *
             </label>
             <input
+              id="legacy-recipient"
               type="text"
               required
               value={recipient}
@@ -110,10 +111,11 @@ export const LegacyLettersView: React.FC<LegacyLettersViewProps> = ({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="legacy-title" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Título de la carta *
             </label>
             <input
+              id="legacy-title"
               type="text"
               required
               value={title}
@@ -125,18 +127,19 @@ export const LegacyLettersView: React.FC<LegacyLettersViewProps> = ({
         </div>
 
         {[
-          { label: 'Lo que aprendí de mis padres', val: learnedFromParents, set: setLearnedFromParents },
-          { label: 'Lo que deseo enseñar a mis hijos', val: teachChildren, set: setTeachChildren },
-          { label: 'Los valores que quiero conservar en nuestra familia', val: valuesToKeep, set: setValuesToKeep },
-          { label: 'Los errores que deseo que las próximas generaciones no repitan', val: mistakesToAvoid, set: setMistakesToAvoid },
-          { label: 'Mi testimonio de vida', val: lifeTestimony, set: setLifeTestimony },
-          { label: 'Mi mensaje de fe y esperanza', val: faithAndHope, set: setFaithAndHope },
+          { id: 'legacy-learned', label: 'Lo que aprendí de mis padres', val: learnedFromParents, set: setLearnedFromParents },
+          { id: 'legacy-teach', label: 'Lo que deseo enseñar a mis hijos', val: teachChildren, set: setTeachChildren },
+          { id: 'legacy-values', label: 'Los valores que quiero conservar en nuestra familia', val: valuesToKeep, set: setValuesToKeep },
+          { id: 'legacy-mistakes', label: 'Los errores que deseo que las próximas generaciones no repitan', val: mistakesToAvoid, set: setMistakesToAvoid },
+          { id: 'legacy-testimony', label: 'Mi testimonio de vida', val: lifeTestimony, set: setLifeTestimony },
+          { id: 'legacy-faith', label: 'Mi mensaje de fe y esperanza', val: faithAndHope, set: setFaithAndHope },
         ].map((field) => (
-          <div key={field.label}>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <div key={field.id}>
+            <label htmlFor={field.id} className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               {field.label}
             </label>
             <textarea
+              id={field.id}
               rows={2}
               value={field.val}
               onChange={(e) => field.set(e.target.value)}

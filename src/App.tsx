@@ -4,7 +4,10 @@
  */
 
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { RefreshCw, X } from 'lucide-react';
 import {
+  AdminSettings,
+  Announcement,
   AppSection,
   AppState,
   CourseModule,
@@ -15,20 +18,24 @@ import {
   LegacyLetter,
 } from './types';
 import {
+  BackupSummary,
   clearAllPersonalData,
   downloadTextFile,
   exportPersonalDataAsJson,
   getAllModules,
   loadAppState,
+  parseAndValidateBackup,
   saveAppState,
   saveThemePreference,
 } from './utils/storage';
+import { applyPWAUpdate, dismissPWAStatus, subscribePWAStatus } from './utils/pwaRegistration';
 import { TopNav } from './components/layout/TopNav';
 import { MobileNav } from './components/layout/MobileNav';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { PWAInstallButton } from './components/common/PWAInstallButton';
 import { ThemeToggleButton } from './components/common/ThemeToggleButton';
 import { WhatsAppPastorButton } from './components/common/WhatsAppPastorButton';
+import { ConfirmDialog } from './components/common/ConfirmDialog';
 import { HomeView } from './components/views/HomeView';
 import { SchoolView } from './components/views/SchoolView';
 import { FamilyRootsView } from './components/views/FamilyRootsView';
@@ -41,11 +48,54 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<AppSection>('inicio');
   const [familyTab, setFamilyTab] = useState<FamilySubTab>('arbol');
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
-  const [importNotice, setImportNotice] = useState<string | null>(null);
+
+  // Server-verified admin session token held strictly in memory (never localStorage/sessionStorage)
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+
+  // Backup import confirmation & feedback
+  const [pendingBackup, setPendingBackup] = useState<{ data: AppState; summary: BackupSummary } | null>(null);
+  const [importNotice, setImportNotice] = useState<{ text: string; isError: boolean } | null>(null);
+
+  // PWA Service Worker update status
+  const [pwaStatus, setPwaStatus] = useState({ needRefresh: false, offlineReady: false });
 
   useEffect(() => {
     saveAppState(state);
   }, [state]);
+
+  useEffect(() => {
+    return subscribePWAStatus(setPwaStatus);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/public-config')
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            announcements?: Announcement[] | null;
+            customModules?: CourseModule[] | null;
+            adminSettings?: AdminSettings | null;
+          } | null
+        ) => {
+          if (!active || !data) return;
+          if (!data.announcements && !data.customModules && !data.adminSettings) return;
+          setState((prev) => ({
+            ...prev,
+            announcements: Array.isArray(data.announcements) ? data.announcements : prev.announcements,
+            customModules: Array.isArray(data.customModules) ? data.customModules : prev.customModules,
+            adminSettings: data.adminSettings ? { ...prev.adminSettings, ...data.adminSettings } : prev.adminSettings,
+          }));
+        }
+      )
+      .catch(() => {
+        // Offline or static mode: continue seamlessly with localStorage data
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -94,6 +144,11 @@ export default function App() {
     return Math.round((state.progress.completedLessonIds.length / total) * 100);
   }, [modules, state.progress.completedLessonIds]);
 
+  const showImportNotice = (text: string, isError = false) => {
+    setImportNotice({ text, isError });
+    setTimeout(() => setImportNotice(null), 5000);
+  };
+
   const handleNavigate = (section: AppSection, subTab?: FamilySubTab) => {
     setActiveSection(section);
     if (subTab) setFamilyTab(subTab);
@@ -109,29 +164,23 @@ export default function App() {
   const handleImportData = async (file: File) => {
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as { data?: Partial<AppState> };
-      if (!parsed?.data) {
-        setImportNotice('El archivo seleccionado no corresponde a un respaldo válido de JAIRRESTAURA.');
+      const parsed = parseAndValidateBackup(text, state.theme);
+      if (parsed.ok === false) {
+        showImportNotice(parsed.error, true);
         return;
       }
-      setState((prev) => ({
-        ...prev,
-        ...parsed.data,
-        progress: {
-          ...prev.progress,
-          ...(parsed.data?.progress || {}),
-        },
-        adminSettings: {
-          ...prev.adminSettings,
-          ...(parsed.data?.adminSettings || {}),
-        },
-      }));
-      setImportNotice('Respaldo importado correctamente en este dispositivo.');
+      setPendingBackup({ data: parsed.data, summary: parsed.summary });
     } catch {
-      setImportNotice('No se pudo leer el archivo JSON de respaldo.');
-    } finally {
-      setTimeout(() => setImportNotice(null), 4000);
+      showImportNotice('No se pudo leer el archivo JSON de respaldo.', true);
     }
+  };
+
+  const confirmRestoreBackup = () => {
+    if (!pendingBackup) return;
+    setState(pendingBackup.data);
+    saveThemePreference(pendingBackup.data.theme);
+    setPendingBackup(null);
+    showImportNotice('Respaldo validado y restaurado correctamente en este dispositivo.', false);
   };
 
   const handleLoadSampleTree = () => {
@@ -183,13 +232,23 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors">
+      <a
+        href="#contenido-principal"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-emerald-800 focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Ir al contenido principal
+      </a>
+
       <TopNav activeSection={activeSection} onNavigate={(s) => handleNavigate(s)} />
 
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 md:pb-12">
+      <main
+        id="contenido-principal"
+        className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 md:pb-12"
+      >
         {/* Barra global visible en todas las secciones: Modo Día/Noche, PWA y WhatsApp móvil */}
         <div className="no-print mb-6 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
               ESCUELA PARA PADRES – JAIRRESTAURA · {SECTION_TITLES[activeSection]}
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -205,9 +264,51 @@ export default function App() {
           />
         </div>
 
+        {(pwaStatus.needRefresh || pwaStatus.offlineReady) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="no-print mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs text-emerald-950 dark:text-emerald-200"
+          >
+            <span>
+              {pwaStatus.needRefresh
+                ? 'Hay una nueva versión disponible de la Escuela para Padres – JAIRRESTAURA.'
+                : 'Aplicación almacenada en caché y lista para consultarse incluso sin conexión.'}
+            </span>
+            <div className="flex items-center gap-2">
+              {pwaStatus.needRefresh && (
+                <button
+                  type="button"
+                  onClick={() => applyPWAUpdate()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Actualizar ahora
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={dismissPWAStatus}
+                aria-label="Cerrar aviso de aplicación"
+                className="p-1 text-emerald-800 dark:text-emerald-300 hover:opacity-75 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {importNotice && (
-          <div className="mb-6 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-medium text-emerald-900 dark:text-emerald-200">
-            {importNotice}
+          <div
+            role={importNotice.isError ? 'alert' : 'status'}
+            aria-live="polite"
+            className={`mb-6 rounded-xl border px-4 py-3 text-xs font-medium ${
+              importNotice.isError
+                ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-200'
+                : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+            }`}
+          >
+            {importNotice.text}
           </div>
         )}
 
@@ -479,45 +580,52 @@ export default function App() {
             announcements={state.announcements}
             adminSettings={state.adminSettings}
             progress={state.progress}
-            onAddAnnouncement={(ann) =>
+            adminToken={adminToken}
+            onAdminTokenChange={setAdminToken}
+            onAddAnnouncement={(ann) => {
+              const created: Announcement = {
+                ...ann,
+                id: `ann-${Date.now()}`,
+                date: new Date().toISOString().slice(0, 10),
+              };
+              const nextAnnouncements = [created, ...state.announcements];
               setState((prev) => ({
                 ...prev,
-                announcements: [
-                  {
-                    ...ann,
-                    id: `ann-${Date.now()}`,
-                    date: new Date().toISOString().slice(0, 10),
-                  },
-                  ...prev.announcements,
-                ],
-              }))
-            }
-            onDeleteAnnouncement={(id) =>
+                announcements: [created, ...prev.announcements],
+              }));
+              return nextAnnouncements;
+            }}
+            onDeleteAnnouncement={(id) => {
+              const nextAnnouncements = state.announcements.filter((a) => a.id !== id);
               setState((prev) => ({
                 ...prev,
                 announcements: prev.announcements.filter((a) => a.id !== id),
-              }))
-            }
-            onUpdateAdminSettings={(adminSettings) =>
-              setState((prev) => ({ ...prev, adminSettings }))
-            }
-            onSaveCustomModule={(mod: CourseModule) =>
-              setState((prev) => {
-                const exists = prev.customModules.some((m) => m.id === mod.id);
-                return {
-                  ...prev,
-                  customModules: exists
-                    ? prev.customModules.map((m) => (m.id === mod.id ? mod : m))
-                    : [...prev.customModules, mod],
-                };
-              })
-            }
+              }));
+              return nextAnnouncements;
+            }}
+            onUpdateAdminSettings={(adminSettings) => {
+              setState((prev) => ({ ...prev, adminSettings }));
+              return adminSettings;
+            }}
+            onSaveCustomModule={(mod: CourseModule) => {
+              const exists = state.customModules.some((m) => m.id === mod.id);
+              const nextCustomModules = exists
+                ? state.customModules.map((m) => (m.id === mod.id ? mod : m))
+                : [...state.customModules, mod];
+              setState((prev) => ({
+                ...prev,
+                customModules: exists
+                  ? prev.customModules.map((m) => (m.id === mod.id ? mod : m))
+                  : [...prev.customModules, mod],
+              }));
+              return nextCustomModules;
+            }}
           />
         )}
       </main>
 
       <footer className="no-print border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-6 mb-14 md:mb-0">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
           <p>
             ESCUELA PARA PADRES – JAIRRESTAURA · Dirección académica: Pastor Psicólogo Jair Hernández
           </p>
@@ -532,6 +640,21 @@ export default function App() {
         onOpenAssistant={() => handleNavigate('asistente')}
       />
       <OfflineIndicator />
+
+      <ConfirmDialog
+        open={Boolean(pendingBackup)}
+        title="¿Reemplazar los datos actuales con este respaldo?"
+        description={
+          pendingBackup
+            ? `El archivo fue validado y contiene: ${pendingBackup.summary.familyMembers} familiares, ${pendingBackup.summary.shields} escudos, ${pendingBackup.summary.historyEntries} relatos, ${pendingBackup.summary.legacyLetters} cartas, ${pendingBackup.summary.reflections} reflexiones, ${pendingBackup.summary.agreements} acuerdos y ${pendingBackup.summary.completedLessons} lecciones completadas. Al restaurar, se sobrescribirá la información actual de este navegador.`
+            : ''
+        }
+        confirmLabel="Sí, restaurar respaldo"
+        cancelLabel="Cancelar"
+        destructive
+        onConfirm={confirmRestoreBackup}
+        onCancel={() => setPendingBackup(null)}
+      />
     </div>
   );
 }

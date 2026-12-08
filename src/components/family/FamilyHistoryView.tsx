@@ -31,6 +31,7 @@ export const FamilyHistoryView: React.FC<FamilyHistoryViewProps> = ({
   const [story, setStory] = useState('');
   const [lessonLearned, setLessonLearned] = useState('');
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const sortedEntries = useMemo(() => {
@@ -46,6 +47,7 @@ export const FamilyHistoryView: React.FC<FamilyHistoryViewProps> = ({
     setStory('');
     setLessonLearned('');
     setPhotoDataUrl(undefined);
+    setPhotoError(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -77,10 +79,11 @@ export const FamilyHistoryView: React.FC<FamilyHistoryViewProps> = ({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="hist-year" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Año o década
             </label>
             <input
+              id="hist-year"
               type="text"
               value={year}
               onChange={(e) => setYear(e.target.value)}
@@ -89,10 +92,11 @@ export const FamilyHistoryView: React.FC<FamilyHistoryViewProps> = ({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="hist-category" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Categoría
             </label>
             <select
+              id="hist-category"
               value={category}
               onChange={(e) => setCategory(e.target.value as HistoryCategory)}
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
@@ -107,10 +111,11 @@ export const FamilyHistoryView: React.FC<FamilyHistoryViewProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label htmlFor="hist-title" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
             Título del recuerdo *
           </label>
           <input
+            id="hist-title"
             type="text"
             required
             value={title}
@@ -121,10 +126,11 @@ export const FamilyHistoryView: React.FC<FamilyHistoryViewProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label htmlFor="hist-story" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
             Historia o tradición *
           </label>
           <textarea
+            id="hist-story"
             rows={4}
             required
             value={story}
@@ -135,10 +141,11 @@ export const FamilyHistoryView: React.FC<FamilyHistoryViewProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label htmlFor="hist-lesson" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
             Enseñanza que dejó en las generaciones
           </label>
           <input
+            id="hist-lesson"
             type="text"
             value={lessonLearned}
             onChange={(e) => setLessonLearned(e.target.value)}
@@ -147,22 +154,39 @@ export const FamilyHistoryView: React.FC<FamilyHistoryViewProps> = ({
           />
         </div>
 
-        <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+        <div className="space-y-1.5">
+          <label htmlFor="hist-photo" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
             Fotografía opcional
           </label>
-          <input
-            type="file"
-            accept="image/*"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (f) {
-                const compressed = await compressImageFile(f, 360, 0.78);
-                setPhotoDataUrl(compressed);
-              }
-            }}
-            className="text-xs text-slate-600 dark:text-slate-300"
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              id="hist-photo"
+              type="file"
+              accept="image/*"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                try {
+                  setPhotoError(null);
+                  const compressed = await compressImageFile(f, 360, 0.78);
+                  setPhotoDataUrl(compressed);
+                } catch (err) {
+                  setPhotoError(err instanceof Error ? err.message : 'No se pudo procesar la fotografía.');
+                }
+              }}
+              className="text-xs text-slate-600 dark:text-slate-300"
+            />
+            {photoDataUrl && (
+              <button
+                type="button"
+                onClick={() => setPhotoDataUrl(undefined)}
+                className="text-xs text-red-600 hover:underline cursor-pointer"
+              >
+                Quitar foto
+              </button>
+            )}
+          </div>
+          {photoError && <p role="alert" className="text-xs text-red-600">{photoError}</p>}
         </div>
 
         <div className="flex items-center gap-2 pt-2">

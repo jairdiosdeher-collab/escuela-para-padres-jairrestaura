@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertCircle, ExternalLink, X } from 'lucide-react';
 import {
   buildPastorWhatsAppUrl,
@@ -31,6 +31,15 @@ export const WhatsAppPastorButton: React.FC<WhatsAppPastorButtonProps> = ({
   const [showUnconfiguredModal, setShowUnconfiguredModal] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const whatsappUrl = buildPastorWhatsAppUrl();
+
+  useEffect(() => {
+    if (!showUnconfiguredModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowUnconfiguredModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showUnconfiguredModal]);
 
   const handleUnconfiguredClick = () => {
     setShowUnconfiguredModal(true);

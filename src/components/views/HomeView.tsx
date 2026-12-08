@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -43,6 +43,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 }) => {
   const [heroImgError, setHeroImgError] = useState(false);
   const [showEraseConfirm, setShowEraseConfirm] = useState(false);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const quickAccessItems: {
     number: string;
@@ -55,7 +56,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     {
       number: '01',
       title: 'Escuela para Padres',
-      description: 'Visión formativa, metodología práctica y herramientas de diálogo familiar.',
+      description: 'Visión formativa, metodología práctica y herramientas de diálogo familiar sin registro obligatorio.',
       actionLabel: 'Explorar escuela',
       icon: HeartHandshake,
       onClick: () => onNavigate('escuela'),
@@ -111,7 +112,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     {
       number: '08',
       title: 'Asistente Familiar',
-      description: 'Orientación educativa y pastoral en español, funcional incluso sin conexión.',
+      description: 'Orientación educativa y pastoral en español, con modo local sin conexión.',
       actionLabel: 'Conversar ahora',
       icon: MessageSquareHeart,
       onClick: () => onNavigate('asistente'),
@@ -187,7 +188,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Workspace Summary Strip */}
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-700 dark:text-slate-300">
           <span className="font-mono-num font-medium text-slate-900 dark:text-slate-100">
             {totalModules} módulos disponibles
           </span>
@@ -242,7 +243,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 className="group text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 hover:border-emerald-700/60 dark:hover:border-emerald-500/60 transition-colors flex flex-col justify-between gap-5 cursor-pointer"
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                     <span className="font-mono-num font-medium">{item.number}.</span>
                     <Icon className="w-5 h-5 text-emerald-800 dark:text-emerald-400" />
                   </div>
@@ -270,12 +271,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
             Avisos de Dirección Académica
           </h2>
           {announcements.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">No hay anuncios publicados actualmente.</p>
+            <p className="text-sm text-slate-600 dark:text-slate-400">No hay anuncios publicados actualmente.</p>
           ) : (
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
               {announcements.map((ann) => (
                 <article key={ann.id} className="py-4 first:pt-0 last:pb-0 space-y-1.5">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-600 dark:text-slate-400">
                     <span>{ann.author}</span>
                     <span aria-hidden="true"> · </span>
                     <span className="font-mono-num">{ann.date}</span>
@@ -294,8 +295,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Respaldo y control de tus datos
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Tus datos familiares y de progreso te pertenecen. Exporta un respaldo privado en formato JSON, restaura un
-              archivo previo o elimina por completo tu información de este dispositivo.
+              Tus datos familiares y de progreso se almacenan localmente en tu navegador. Exporta una copia JSON
+              verificable, restaura un respaldo previo (con validación y confirmación previa) o borra por completo tus
+              registros de este dispositivo.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -307,20 +309,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <Download className="w-4 h-4" />
               Exportar respaldo
             </button>
-            <label className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
               <Upload className="w-4 h-4" />
               Importar respaldo
-              <input
-                type="file"
-                accept="application/json"
-                className="sr-only"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) onImportData(file);
-                  e.target.value = '';
-                }}
-              />
-            </label>
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json,application/json"
+              aria-label="Seleccionar archivo JSON de respaldo"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onImportData(file);
+                e.target.value = '';
+              }}
+            />
             <button
               type="button"
               onClick={() => setShowEraseConfirm(true)}

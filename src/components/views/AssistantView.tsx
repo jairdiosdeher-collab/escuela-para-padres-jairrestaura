@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -6,9 +6,13 @@ import {
   Info,
   Printer,
   Send,
+  Shield,
   Trash2,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { FamilyAgreement } from '../../types';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import {
   AssistantRecommendation,
   generateLocalAssistantReply,
@@ -19,6 +23,7 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   modeLabel?: string;
+  isExternalAi?: boolean;
   recommendedModules?: AssistantRecommendation[];
   reflectionExercise?: string;
 }
@@ -43,6 +48,10 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
   onDeleteAgreement,
   onOpenModule,
 }) => {
+  const isOnline = useOnlineStatus();
+  const [serverAiAvailable, setServerAiAvailable] = useState(false);
+  const [localOnlyMode, setLocalOnlyMode] = useState(false);
+
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
@@ -50,7 +59,8 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
       text:
         'Bienvenido/a al Asistente Familiar JAIRRESTAURA. Estoy aquí para acompañarte con calidez y respeto en dudas sobre crianza, comunicación, límites, emociones, adolescencia o vida familiar.\n\n' +
         'Cuéntame qué situación estás viviendo en casa y te propondré orientación práctica, un ejercicio de reflexión y los módulos recomendados de nuestra escuela.',
-      modeLabel: 'Guía educativa y pastoral',
+      modeLabel: 'Motor educativo local (en tu dispositivo)',
+      isExternalAi: false,
     },
   ]);
   const [input, setInput] = useState('');
@@ -60,6 +70,31 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
   const [topic, setTopic] = useState('');
   const [commitment, setCommitment] = useState('');
   const [participants, setParticipants] = useState('Toda la familia');
+
+  useEffect(() => {
+    let active = true;
+    if (!isOnline) {
+      setServerAiAvailable(false);
+      return;
+    }
+
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { aiConfigured?: boolean } | null) => {
+        if (active) {
+          setServerAiAvailable(Boolean(data?.aiConfigured));
+        }
+      })
+      .catch(() => {
+        if (active) setServerAiAvailable(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOnline]);
+
+  const willUseExternalAi = isOnline && serverAiAvailable && !localOnlyMode;
 
   const sendMessage = async (promptText: string) => {
     const clean = promptText.trim();
@@ -76,36 +111,39 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
     setInput('');
     setIsSending(true);
 
-    try {
-      const res = await fetch('/api/assistant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: clean,
-          history: nextHistory.slice(-6).map((m) => ({ role: m.role, text: m.text })),
-        }),
-      });
+    if (willUseExternalAi) {
+      try {
+        const res = await fetch('/api/assistant', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: clean,
+            history: nextHistory.slice(-6).map((m) => ({ role: m.role, text: m.text })),
+          }),
+        });
 
-      if (res.ok) {
-        const data = (await res.json()) as { fallback?: boolean; reply?: string };
-        if (!data.fallback && data.reply) {
-          const localHints = generateLocalAssistantReply(clean);
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `a-${Date.now()}`,
-              role: 'assistant',
-              text: data.reply || localHints.text,
-              modeLabel: 'IA educativa en línea',
-              recommendedModules: localHints.recommendedModules,
-            },
-          ]);
-          setIsSending(false);
-          return;
+        if (res.ok) {
+          const data = (await res.json()) as { fallback?: boolean; reply?: string };
+          if (!data.fallback && data.reply) {
+            const localHints = generateLocalAssistantReply(clean);
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `a-${Date.now()}`,
+                role: 'assistant',
+                text: data.reply || localHints.text,
+                modeLabel: 'IA educativa en línea (servicio externo)',
+                isExternalAi: true,
+                recommendedModules: localHints.recommendedModules,
+              },
+            ]);
+            setIsSending(false);
+            return;
+          }
         }
+      } catch {
+        // Fallback to local engine if request fails
       }
-    } catch {
-      // Offline or static hosting fallback handled seamlessly below
     }
 
     const localReply = generateLocalAssistantReply(clean);
@@ -115,7 +153,8 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
         id: `a-${Date.now()}`,
         role: 'assistant',
         text: localReply.text,
-        modeLabel: 'Guía local sin conexión',
+        modeLabel: 'Motor educativo local (sin conexión externa)',
+        isExternalAi: false,
         recommendedModules: localReply.recommendedModules,
         reflectionExercise: localReply.reflectionExercise,
       },
@@ -125,17 +164,19 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
 
   return (
     <div className="space-y-8 pb-12">
-      {/* Ethical Distinction Notice */}
-      <div className="no-print rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex items-start gap-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+      {/* Ethical & Transparency Notice */}
+      <div className="no-print rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex items-start gap-3 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
         <Info className="w-5 h-5 shrink-0 mt-0.5 text-emerald-800 dark:text-emerald-400" />
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <p className="font-semibold text-slate-900 dark:text-slate-100">
-            Asistente Familiar JAIRRESTAURA · Alcance educativo y pastoral
+            Asistente Familiar JAIRRESTAURA · Alcance educativo, pastoral y privacidad
           </p>
           <p className="leading-relaxed">
-            Este espacio brinda <strong>educación familiar y orientación pastoral respetuosa</strong>. Funciona incluso
-            sin conexión ni claves de pago. No realiza diagnósticos clínicos ni reemplaza la psicoterapia o atención
-            médica profesional presencial.
+            Este espacio brinda <strong>educación familiar y orientación pastoral respetuosa</strong>. No realiza
+            diagnósticos clínicos ni reemplaza la psicoterapia o atención médica presencial. Distingue dos modos:
+            cuando el <strong>motor local</strong> está activo, toda la guía se genera dentro de tu navegador sin enviar
+            mensajes fuera del dispositivo; cuando usas la <strong>IA educativa en línea</strong>, el texto de tu
+            consulta se envía al servidor de la escuela para responder con IA.
           </p>
         </div>
       </div>
@@ -143,19 +184,56 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Chat Interface */}
         <section className="no-print lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden">
-          <div className="border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center gap-3">
-            <HeartHandshake className="w-5 h-5 text-emerald-800 dark:text-emerald-400" />
-            <div>
-              <h1 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
-                Conversación de orientación familiar
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Respuestas respetuosas en español, con recomendaciones de lecciones y acuerdos
-              </p>
+          <div className="border-b border-slate-200 dark:border-slate-800 px-6 py-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <HeartHandshake className="w-5 h-5 text-emerald-800 dark:text-emerald-400 shrink-0" />
+                <div>
+                  <h1 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+                    Conversación de orientación familiar
+                  </h1>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Respuestas respetuosas en español, con recomendaciones de lecciones y acuerdos
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                aria-pressed={localOnlyMode}
+                onClick={() => setLocalOnlyMode((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-emerald-700 ${
+                  localOnlyMode
+                    ? 'border-emerald-700 bg-emerald-50 text-emerald-900 dark:border-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-200'
+                    : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Shield className="w-3.5 h-3.5 shrink-0" />
+                {localOnlyMode ? 'Modo 100% local activo' : 'Solo modo local'}
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              {willUseExternalAi ? (
+                <>
+                  <Wifi className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                  <span>
+                    Modo actual: <strong>IA educativa en línea</strong> (tu consulta se envía al servicio externo de IA;
+                    si se pierde la conexión cambia automáticamente al motor local).
+                  </span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+                  <span>
+                    Modo actual: <strong>Motor educativo local</strong> (sin envío de consultas fuera de tu dispositivo).
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="p-5 space-y-4 max-h-[480px] overflow-y-auto">
+          <div className="p-5 space-y-4 max-h-[480px] overflow-y-auto" aria-live="polite">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -169,7 +247,13 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                   }`}
                 >
                   {msg.modeLabel && (
-                    <div className="text-[11px] font-medium text-emerald-800 dark:text-emerald-400 mb-1">
+                    <div
+                      className={`text-[11px] font-semibold mb-1 ${
+                        msg.isExternalAi
+                          ? 'text-sky-800 dark:text-sky-300'
+                          : 'text-emerald-800 dark:text-emerald-400'
+                      }`}
+                    >
                       {msg.modeLabel}
                     </div>
                   )}
@@ -183,7 +267,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
 
                   {msg.recommendedModules && msg.recommendedModules.length > 0 && (
                     <div className="mt-3 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
-                      <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                         Lecciones recomendadas en la escuela:
                       </span>
                       <div className="flex flex-wrap gap-2">
@@ -205,7 +289,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
               </div>
             ))}
             {isSending && (
-              <div className="text-xs text-slate-500 dark:text-slate-400 px-2">
+              <div className="text-xs text-slate-600 dark:text-slate-400 px-2" role="status">
                 Preparando orientación familiar...
               </div>
             )}
@@ -213,7 +297,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
 
           {/* Starter Prompts */}
           <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-2">
               Consultas frecuentes para comenzar:
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -237,7 +321,11 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
             }}
             className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2.5"
           >
+            <label htmlFor="assistant-chat-input" className="sr-only">
+              Escribe tu consulta para el asistente familiar
+            </label>
             <input
+              id="assistant-chat-input"
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -293,10 +381,11 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
             className="no-print space-y-3"
           >
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="agreement-topic" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Área del acuerdo
               </label>
               <input
+                id="agreement-topic"
                 type="text"
                 required
                 value={topic}
@@ -307,10 +396,11 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="agreement-commitment" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Compromiso positivo acordado
               </label>
               <textarea
+                id="agreement-commitment"
                 rows={2}
                 required
                 value={commitment}
@@ -321,10 +411,11 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="agreement-participants" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Participantes
               </label>
               <input
+                id="agreement-participants"
                 type="text"
                 value={participants}
                 onChange={(e) => setParticipants(e.target.value)}
@@ -341,11 +432,11 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
           </form>
 
           <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-            <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-400">
               Acuerdos vigentes en casa ({agreements.length})
             </h3>
             {agreements.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Aún no hay acuerdos guardados. Redacta el primero con tu familia.
               </p>
             ) : (
@@ -361,7 +452,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                         <span>{ag.topic}</span>
                       </div>
                       <p className="text-sm text-slate-800 dark:text-slate-200">{ag.commitment}</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
                         {ag.participants} · {new Date(ag.createdAt).toLocaleDateString('es-ES')}
                       </p>
                     </div>
@@ -369,7 +460,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                       type="button"
                       onClick={() => onDeleteAgreement(ag.id)}
                       className="no-print text-red-600 hover:text-red-700 p-1 cursor-pointer"
-                      aria-label="Eliminar acuerdo"
+                      aria-label={`Eliminar acuerdo ${ag.topic}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

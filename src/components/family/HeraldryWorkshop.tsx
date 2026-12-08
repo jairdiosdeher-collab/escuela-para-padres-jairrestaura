@@ -320,10 +320,11 @@ export const HeraldryWorkshop: React.FC<HeraldryWorkshopProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="shield-family-name" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Nombre de la familia
               </label>
               <input
+                id="shield-family-name"
                 type="text"
                 value={familyName}
                 onChange={(e) => setFamilyName(e.target.value)}
@@ -332,10 +333,11 @@ export const HeraldryWorkshop: React.FC<HeraldryWorkshopProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="shield-motto" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Lema o frase familiar (máx. 28 caract.)
               </label>
               <input
+                id="shield-motto"
                 type="text"
                 maxLength={28}
                 value={motto}
@@ -345,10 +347,11 @@ export const HeraldryWorkshop: React.FC<HeraldryWorkshopProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="shield-shape" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Forma del escudo
               </label>
               <select
+                id="shield-shape"
                 value={shape}
                 onChange={(e) => setShape(e.target.value as ShieldShape)}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
@@ -362,10 +365,11 @@ export const HeraldryWorkshop: React.FC<HeraldryWorkshopProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="shield-division" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 División del campo
               </label>
               <select
+                id="shield-division"
                 value={division}
                 onChange={(e) => setDivision(e.target.value as ShieldDivision)}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
@@ -379,10 +383,11 @@ export const HeraldryWorkshop: React.FC<HeraldryWorkshopProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="shield-central-symbol" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Símbolo principal
               </label>
               <select
+                id="shield-central-symbol"
                 value={centralSymbol}
                 onChange={(e) => setCentralSymbol(e.target.value as HeraldrySymbol)}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
@@ -396,10 +401,11 @@ export const HeraldryWorkshop: React.FC<HeraldryWorkshopProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="shield-secondary-symbol" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Símbolo superior complementario
               </label>
               <select
+                id="shield-secondary-symbol"
                 value={secondarySymbol}
                 onChange={(e) => setSecondarySymbol(e.target.value as HeraldrySymbol | 'ninguno')}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
@@ -426,6 +432,8 @@ export const HeraldryWorkshop: React.FC<HeraldryWorkshopProps> = ({
                     <button
                       key={c.hex}
                       type="button"
+                      aria-label={`Color principal ${c.name}`}
+                      aria-pressed={primaryColor === c.hex}
                       title={`${c.name}: ${c.meaning}`}
                       onClick={() => setPrimaryColor(c.hex)}
                       className={`h-7 w-7 rounded-md border-2 cursor-pointer ${
@@ -446,6 +454,8 @@ export const HeraldryWorkshop: React.FC<HeraldryWorkshopProps> = ({
                     <button
                       key={c.hex}
                       type="button"
+                      aria-label={`Color secundario ${c.name}`}
+                      aria-pressed={secondaryColor === c.hex}
                       title={`${c.name}: ${c.meaning}`}
                       onClick={() => setSecondaryColor(c.hex)}
                       className={`h-7 w-7 rounded-md border-2 cursor-pointer ${
@@ -466,6 +476,8 @@ export const HeraldryWorkshop: React.FC<HeraldryWorkshopProps> = ({
                     <button
                       key={c.hex}
                       type="button"
+                      aria-label={`Color de borde y emblema ${c.name}`}
+                      aria-pressed={accentColor === c.hex}
                       title={`${c.name}: ${c.meaning}`}
                       onClick={() => setAccentColor(c.hex)}
                       className={`h-7 w-7 rounded-md border-2 cursor-pointer ${
